@@ -100,8 +100,6 @@ Full documentation for hipBLASLt is available at [rocm.docs.amd.com/projects/hip
 
 ### Added
 
-* Allow explicit `gfx1030` builds with `GPU_TARGETS=gfx1030`.
-
 * Introduced a new API: hipBLASLt-ext::isSolutionSupported(). This API is used by new hipBLASLt integration from rocBLAS to check if a given solution is supported for a certain GPU and Problem Type. 
 * `HIPBLASLT_MATMUL_DESC_UNIFORM_SUMMATION_ORDER_EXT`,
   `hipblaslt_ext::GemmPreference::setUniformSummationOrder`, and
@@ -113,8 +111,6 @@ Full documentation for hipBLASLt is available at [rocm.docs.amd.com/projects/hip
 ## hipBLASLt 1.4.0
 
 ### Added
-
-* Allow explicit `gfx1030` builds with `GPU_TARGETS=gfx1030`.
 
 * Complex datatype support for gfx942 and gfx950.
 * `hipblasLtSetSmCountTarget()` / `hipblasLtGetSmCountTarget()` handle-level
@@ -151,8 +147,6 @@ Full documentation for hipBLASLt is available at [rocm.docs.amd.com/projects/hip
 
 ### Added
 
-* Allow explicit `gfx1030` builds with `GPU_TARGETS=gfx1030`.
-
 * General Batched GEMM support.
 * `HIPBLASLT_CHECK_NUMERICS` environment variable: opt-in post-GEMM NaN
   scanner for `hipblasLtMatmul` output (D matrix). Accepts numeric
@@ -180,8 +174,6 @@ Full documentation for hipBLASLt is available at [rocm.docs.amd.com/projects/hip
 
 ### Added
 
-* Allow explicit `gfx1030` builds with `GPU_TARGETS=gfx1030`.
-
 * Support for AMD SMI.
 
 ### Changed
@@ -202,8 +194,6 @@ Full documentation for hipBLASLt is available at [rocm.docs.amd.com/projects/hip
 
 ### Added
 
-* Allow explicit `gfx1030` builds with `GPU_TARGETS=gfx1030`.
-
 * Support for 'BF16' input with 'FP32' output data type for gfx90a.
 * Support for hipBLASLtExt operation APIs on gfx11XX and gfx12XX.
 * Added ``HIPBLASLT_MATMUL_MATRIX_SCALE_BLK32_UE8M0_32_8_EXT`` to support pre-swizzled block scaling data.
@@ -211,8 +201,6 @@ Full documentation for hipBLASLt is available at [rocm.docs.amd.com/projects/hip
 ## hipBLASLt 1.1.0 for ROCm 7.1.0
 
 ### Added
-
-* Allow explicit `gfx1030` builds with `GPU_TARGETS=gfx1030`.
 
 * Fused Clamp GEMM for ``HIPBLASLT_EPILOGUE_CLAMP_EXT`` and ``HIPBLASLT_EPILOGUE_CLAMP_BIAS_EXT``. This feature requires the minimum (``HIPBLASLT_MATMUL_DESC_EPILOGUE_ACT_ARG0_EXT``) and maximum (``HIPBLASLT_MATMUL_DESC_EPILOGUE_ACT_ARG1_EXT``) to be set.
 * Support for ReLU/Clamp activation functions with auxiliary output for the `f16` and `bf16` data types for gfx942 to capture intermediate results. This feature is enabled for ``HIPBLASLT_EPILOGUE_RELU_AUX``, ``HIPBLASLT_EPILOGUE_RELU_AUX_BIAS``, ``HIPBLASLT_EPILOGUE_CLAMP_AUX_EXT``, and ``HIPBLASLT_EPILOGUE_CLAMP_AUX_BIAS_EXT``.
@@ -233,8 +221,6 @@ Full documentation for hipBLASLt is available at [rocm.docs.amd.com/projects/hip
 ## hipBLASLt 1.0.0 for ROCm 7.0.0
 
 ### Added
-
-* Allow explicit `gfx1030` builds with `GPU_TARGETS=gfx1030`.
 
 * Stream-K GEMM support has been enabled for the `FP32`, `FP16`, `BF16`, `FP8`, and `BF8` data types on the MI300A APU. To activate this feature, set the `TENSILE_SOLUTION_SELECTION_METHOD` environment variable to `2`, for example, `export TENSILE_SOLUTION_SELECTION_METHOD=2`.
 * Fused Swish/SiLU GEMM in hipBLASLt (enabled by ``HIPBLASLT_EPILOGUE_SWISH_EXT`` and ``HIPBLASLT_EPILOGUE_SWISH_BIAS_EXT``)
@@ -263,8 +249,6 @@ Full documentation for hipBLASLt is available at [rocm.docs.amd.com/projects/hip
 
 ### Added
 
-* Allow explicit `gfx1030` builds with `GPU_TARGETS=gfx1030`.
-
 * Support for gfx1151
 
 ## hipBLASLt 0.12.1 for ROCm 6.4.1
@@ -276,8 +260,6 @@ Full documentation for hipBLASLt is available at [rocm.docs.amd.com/projects/hip
 ## hipBLASLt 0.12.0 for ROCm 6.4.0
 
 ### Added
-
-* Allow explicit `gfx1030` builds with `GPU_TARGETS=gfx1030`.
 
 * Support roctx if `HIPBLASLT_ENABLE_MARKER=1` is set
 * Output the profile logging if `HIPBLASLT_LOG_MASK=64` is set
@@ -303,8 +285,6 @@ Full documentation for hipBLASLt is available at [rocm.docs.amd.com/projects/hip
 ## hipBLASLt 0.10.0 for ROCm 6.3.0
 
 ### Added
-
-* Allow explicit `gfx1030` builds with `GPU_TARGETS=gfx1030`.
 
 * Support the V2 CPP extension API for backward compatibility
 * Support for data type Int8 in with Int8 out
@@ -332,8 +312,6 @@ Full documentation for hipBLASLt is available at [rocm.docs.amd.com/projects/hip
 ## hipBLASLt 0.8.0
 
 ### Added
-
-* Allow explicit `gfx1030` builds with `GPU_TARGETS=gfx1030`.
 
 * Extension APIs:
   * `hipblasltExtAMaxWithScale`
