@@ -243,6 +243,10 @@ def _getName(state, requiredParameters: frozenset, splitGSU: bool, ignoreInterna
   else:
     requiredParametersTemp.discard("TDMFuse")
 
+  # Existing logic files carry LocalDotLayout=1; keep their full names unchanged.
+  if state.get("LocalDotLayout", 1) == 1:
+    requiredParametersTemp.discard("LocalDotLayout")
+
   for key in sorted(requiredParametersTemp):
     if key not in state or key == "CustomKernel":
       continue
