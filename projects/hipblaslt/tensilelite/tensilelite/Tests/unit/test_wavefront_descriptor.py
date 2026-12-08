@@ -3,7 +3,12 @@
 
 """Wave32 support is independent of the kernel descriptor's wave-size selector."""
 
+import os
 import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -149,3 +154,30 @@ def test_assembly_harness_uses_fixed_wave_size(target, directive, expected, monk
     source = f'.amdgcn_target "amdgcn-amd-amdhsa--{target}"\n{directive}\n'
     config_harness.assert_assembles(source, "wavefront_probe")
     assert observed == [(target, expected)]
+
+
+_GENERATOR_FILES = {
+    "amax": "AMaxGenerator.py",
+    "layer_norm": "LayerNormGenerator.py",
+    "softmax": "SoftmaxGenerator.py",
+}
+
+
+@pytest.mark.parametrize("generator", ["amax", "layer_norm", "softmax"])
+@pytest.mark.parametrize("arch,wave_size", [("gfx1030", 32), ("gfx90a", 64)])
+def test_generated_extop_wave_size(tmp_path, generator, arch, wave_size):
+    compiler = shutil.which("amdclang++")
+    if not compiler:
+        pytest.skip("amdclang++ is unavailable")
+    project = Path(__file__).resolve().parents[3]
+    output = tmp_path / f"{generator}.s"
+    env = os.environ.copy()
+    env["HIP_VISIBLE_DEVICES"] = ""
+    subprocess.run([sys.executable, str(project / _GENERATOR_FILES[generator]),
+                    "--arch", arch, "--toolchain", compiler, "--output", str(output)],
+                   env=env, cwd=project, check=True)
+    source = output.read_text()
+    assert re.search(rf"\.wavefront_size:\s+{wave_size}\b", source)
+    subprocess.run([compiler, "-x", "assembler", "-target", "amdgcn-amd-amdhsa",
+                    f"-mcpu={arch}", "-c", str(output), "-o", str(output.with_suffix(".o"))],
+                   check=True, capture_output=True)
