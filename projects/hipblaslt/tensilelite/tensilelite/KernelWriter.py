@@ -4010,21 +4010,21 @@ class KernelWriter(PersistentKernelState, StreamKKernelState, metaclass=abc.ABCM
           if self.states.packDTVA or self.states.convDTVA:
             # DTV + pack or input conversion case, offset bufferIdx for local read packing instructions
             bufferIdx = plrIdxDTV*self.states.numIterPerCoalescedReadA + vregSetIdxLR * kernel["LoopIters"]
-          localReadCodeA, packCodeA, packPreA = self.localReadDo(kernel, bufferIdx, iui*self.states.numReadsIterCoalescedA, 0, tensorParametersA)
+          localReadCodeA, packCodeA, packPreA = self.localReadDo(kernel, bufferIdx, self._plrIuiIdx(kernel, iui, "A"), 0, tensorParametersA)
           if needNextBufLR:
             localReadsA.add(localReadCodeA)
           # packPre code
           if doNext and self.states.doPackPreSchedulingNextLoop or self.states.doPackPreSchedulingThisLoop:
             # do pack pre scheduling for this loop. Put packPreCode to packPre
-            packPre[packStoreIdx*self.states.numIterPerCoalescedReadA].add(packPreA)
+            packPre[self._packStoreIdx(kernel, packStoreIdx, "A")].add(packPreA)
           else:
             # otherwise, put pack pre to pack
-            pack[packStoreIdx*self.states.numIterPerCoalescedReadA].add(packPreA)
+            pack[self._packStoreIdx(kernel, packStoreIdx, "A")].add(packPreA)
           # pack code
           if usePLRPackA:
-            packPre[packStoreIdx*self.states.numIterPerCoalescedReadA].add(packCodeA)
+            packPre[self._packStoreIdx(kernel, packStoreIdx, "A")].add(packCodeA)
           else:
-            pack[packStoreIdx*self.states.numIterPerCoalescedReadA].add(packCodeA)
+            pack[self._packStoreIdx(kernel, packStoreIdx, "A")].add(packCodeA)
         if doReadMXSA:
           localReadsA.addComment1("local read mxsa")
           bufferIdx = rapIdxMXSA*self.states.numIterPerCoalescedReadMXSA
@@ -4057,28 +4057,28 @@ class KernelWriter(PersistentKernelState, StreamKKernelState, metaclass=abc.ABCM
           pack[packStoreIdx*self.states.numIterPerCoalescedReadMXSB].add(packCodeMXSB)
         if doReadB:
           localReadsB.addComment1("local read b")
-          bufferIdx = plrIdx*self.states.numIterPerCoalescedReadB
+          bufferIdx = self._plrBufferIdx(kernel, plrIdx, "B")
           if self.states.packDTVB or self.states.convDTVB:
             # DTV + pack or input conversion case, offset bufferIdx for local read packing instructions
             bufferIdx = plrIdxDTV*self.states.numIterPerCoalescedReadB + vregSetIdxLR * kernel["LoopIters"]
-          localReadCodeB, packCodeB, packPreB = self.localReadDo(kernel, bufferIdx, iui*self.states.numReadsIterCoalescedB, 0, tensorParametersB)
+          localReadCodeB, packCodeB, packPreB = self.localReadDo(kernel, bufferIdx, self._plrIuiIdx(kernel, iui, "B"), 0, tensorParametersB)
           if needNextBufLR:
             localReadsB.add(localReadCodeB)
           # packPre code
           if doNext and self.states.doPackPreSchedulingNextLoop or self.states.doPackPreSchedulingThisLoop:
             # do pack pre scheduling for this loop. Put packPreCode to packPre
-            packPre[packStoreIdx*self.states.numIterPerCoalescedReadB].add(packPreB)
+            packPre[self._packStoreIdx(kernel, packStoreIdx, "B")].add(packPreB)
           else:
             # otherwise, put pack pre to pack
-            pack[packStoreIdx*self.states.numIterPerCoalescedReadB].add(packPreB)
+            pack[self._packStoreIdx(kernel, packStoreIdx, "B")].add(packPreB)
           # pack code
           if usePLRPackB:
             if usePLRPackBNext:
               packPre[(packStoreIdx+1)*self.states.numIterPerCoalescedReadB].add(packCodeB)
             else:
-              packPre[packStoreIdx*self.states.numIterPerCoalescedReadB].add(packCodeB)
+              packPre[self._packStoreIdx(kernel, packStoreIdx, "B")].add(packCodeB)
           else:
-            pack[packStoreIdx*self.states.numIterPerCoalescedReadB].add(packCodeB)
+            pack[self._packStoreIdx(kernel, packStoreIdx, "B")].add(packCodeB)
         if (not isResetLroIter or iui != kernel["InnerUnroll"]-1):
           if doReadA:
             localReadIncsA.addComment1("local read increment a")
@@ -4427,6 +4427,40 @@ class KernelWriter(PersistentKernelState, StreamKKernelState, metaclass=abc.ABCM
   # dsWriteBA is to do ds_write B first.
   # grBA is to do buffer_load B first.
   ##############################################################################
+  def _packStoreIdx(self, kernel, packStoreIdx, tc):
+    """Pack module index for a tensor store side.
+
+    pack/packPre hold one module per loop iteration (sized by
+    numPackBuffer); sub-iterations are distinguished by the item names
+    (packA_I<iui>). Scaling the index by numIterPerCoalescedRead, which
+    is safe on MFMA where that factor is 1, walks off the list for dot2
+    kernels with a wide local read.
+    """
+    if kernel["UseDotInstruction"]:
+      return packStoreIdx
+    return packStoreIdx * getattr(self.states, "numIterPerCoalescedRead" + tc)
+
+  def _packStoreIdx(self, kernel, packStoreIdx, tc):
+    if kernel["UseDotInstruction"]:
+      return packStoreIdx
+    return packStoreIdx * getattr(self.states, "numIterPerCoalescedRead" + tc)
+
+  def _plrBufferIdx(self, kernel, plrIdx, tc):
+    """PLR buffer (Valu<tc>_X<n> family) index for a local read.
+
+    The MFMA path gives each coalesced read its own family; the dot2 emitter
+    names only the buffer and carries the read width in the register offset,
+    so scaling here would address a family that is never allocated.
+    """
+    if kernel["UseDotInstruction"]:
+      return plrIdx
+    return plrIdx * getattr(self.states, "numIterPerCoalescedRead" + tc)
+
+  def _plrIuiIdx(self, kernel, iui, tc):
+    if kernel["UseDotInstruction"]:
+      return iui
+    return iui * getattr(self.states, "numReadsIterCoalesced" + tc)
+
   def _loopBody( self, kernel, tensorParametersA, tensorParametersB, pack, packPre, lc, loopCopies, finalLoop, firstIter=False, dsWriteBA=False, grBA=False, isDTVGRSecondBuf=False, skipClose=False, nta=0, ntb=0, rapKTile=0 ):
     module = Module("loopBody")
     expand = kernel["ExpandPointerSwap"]
@@ -4634,7 +4668,7 @@ class KernelWriter(PersistentKernelState, StreamKKernelState, metaclass=abc.ABCM
         for iui in range(0,kernel["InnerUnroll"]):
           if iui*self.states.numReadsIterCoalescedA < kernel["InnerUnroll"]:
             module.addComment1("prefetch local a")
-            localReadCodeA, packCodeA, packPreA = self.localReadDo(kernel, plrIdx*self.states.numIterPerCoalescedReadA, iui*self.states.numReadsIterCoalescedA, 0, tensorParametersA)
+            localReadCodeA, packCodeA, packPreA = self.localReadDo(kernel, plrIdx*self.states.numIterPerCoalescedReadA, self._plrIuiIdx(kernel, iui, "A"), 0, tensorParametersA)
             module.add(localReadCodeA)
             pack[plrIdx].add(packPreA) # no packPre scheduling for PGR0
             pack[plrIdx].add(packCodeA)
@@ -4661,7 +4695,7 @@ class KernelWriter(PersistentKernelState, StreamKKernelState, metaclass=abc.ABCM
               pack[plrIdx].add(packCodeM)
           if iui*self.states.numReadsIterCoalescedB < kernel["InnerUnroll"]:
             module.addComment1("prefetch local b")
-            localReadCodeB, packCodeB, packPreB = self.localReadDo(kernel, plrIdx*self.states.numIterPerCoalescedReadB, iui*self.states.numReadsIterCoalescedB, 0, tensorParametersB)
+            localReadCodeB, packCodeB, packPreB = self.localReadDo(kernel, plrIdx*self.states.numIterPerCoalescedReadB, self._plrIuiIdx(kernel, iui, "B"), 0, tensorParametersB)
             module.add(localReadCodeB)
             pack[plrIdx].add(packPreB) # no packPre scheduling for PGR0
             pack[plrIdx].add(packCodeB)
@@ -4875,7 +4909,7 @@ class KernelWriter(PersistentKernelState, StreamKKernelState, metaclass=abc.ABCM
           if self.states.packDTVA or self.states.convDTVA:
             # DTV + pack or input conversion case, offset bufferIdx for local read packing instructions
             bufferIdx = plrIdxDTV*self.states.numIterPerCoalescedReadA + vregSetIdxLR * kernel["LoopIters"]
-          localReadCodeA, packCodeA, packPreA = self.localReadDo(kernel, bufferIdx, iui*self.states.numReadsIterCoalescedA, 0, tensorParametersA)
+          localReadCodeA, packCodeA, packPreA = self.localReadDo(kernel, bufferIdx, self._plrIuiIdx(kernel, iui, "A"), 0, tensorParametersA)
           if kernel["HalfPLRA"]:
             lrCnt = countLocalRead(localReadCodeA)
             assert lrCnt % 2 == 0, "HalfPLR does not support odd number of local reads"
@@ -4897,16 +4931,16 @@ class KernelWriter(PersistentKernelState, StreamKKernelState, metaclass=abc.ABCM
           # packPre code
           if doNext and self.states.doPackPreSchedulingNextLoop or self.states.doPackPreSchedulingThisLoop:
             # do pack pre scheduling for this loop. Put packPreCode to packPre
-            packPre[packStoreIdx*self.states.numIterPerCoalescedReadA].add(packPreA)
+            packPre[self._packStoreIdx(kernel, packStoreIdx, "A")].add(packPreA)
           else:
             # otherwise, put pack pre to pack
-            pack[packStoreIdx*self.states.numIterPerCoalescedReadA].add(packPreA)
+            pack[self._packStoreIdx(kernel, packStoreIdx, "A")].add(packPreA)
           # pack code
           if usePLRPackA:
             # put pack code to packPre
-            packPre[packStoreIdx*self.states.numIterPerCoalescedReadA].add(packCodeA)
+            packPre[self._packStoreIdx(kernel, packStoreIdx, "A")].add(packCodeA)
           else:
-            pack[packStoreIdx*self.states.numIterPerCoalescedReadA].add(packCodeA)
+            pack[self._packStoreIdx(kernel, packStoreIdx, "A")].add(packCodeA)
           if kernel["UseCustomMainLoopSchedule"]:
             LRCodeAAllIters[uIdx].add(localReadCodeA)
             PackCodeAAllIters[uIdx].add(packPreA)
@@ -4951,11 +4985,11 @@ class KernelWriter(PersistentKernelState, StreamKKernelState, metaclass=abc.ABCM
           pack[plrIdxM].add(packCodeM)
         if doReadB:
           emittedReadsB.addComment1("local read b")
-          bufferIdx = plrIdx*self.states.numIterPerCoalescedReadB
+          bufferIdx = self._plrBufferIdx(kernel, plrIdx, "B")
           if self.states.packDTVB or self.states.convDTVB:
             # DTV + pack or input conversion case, offset bufferIdx for local read packing instructions
             bufferIdx = plrIdxDTV*self.states.numIterPerCoalescedReadB + vregSetIdxLR * kernel["LoopIters"]
-          localReadCodeB, packCodeB, packPreB = self.localReadDo(kernel, bufferIdx, iui*self.states.numReadsIterCoalescedB, 0, tensorParametersB)
+          localReadCodeB, packCodeB, packPreB = self.localReadDo(kernel, bufferIdx, self._plrIuiIdx(kernel, iui, "B"), 0, tensorParametersB)
           if kernel["HalfPLRB"]:
             lrCnt = countLocalRead(localReadCodeB)
             assert lrCnt % 2 == 0, "HalfPLR does not support odd number of local reads"
@@ -4977,10 +5011,10 @@ class KernelWriter(PersistentKernelState, StreamKKernelState, metaclass=abc.ABCM
           # packPre code
           if doNext and self.states.doPackPreSchedulingNextLoop or self.states.doPackPreSchedulingThisLoop:
             # do pack pre scheduling for this loop. Put packPreCode to packPre
-            packPre[packStoreIdx*self.states.numIterPerCoalescedReadB].add(packPreB)
+            packPre[self._packStoreIdx(kernel, packStoreIdx, "B")].add(packPreB)
           else:
             # otherwise, put pack pre to pack
-            pack[packStoreIdx*self.states.numIterPerCoalescedReadB].add(packPreB)
+            pack[self._packStoreIdx(kernel, packStoreIdx, "B")].add(packPreB)
           # pack code
           if usePLRPackB:
             # put pack code to packPre
@@ -4988,9 +5022,9 @@ class KernelWriter(PersistentKernelState, StreamKKernelState, metaclass=abc.ABCM
               # usePLRPackBNext case, put to the next pre pack
               packPre[(packStoreIdx+1)*self.states.numIterPerCoalescedReadB].add(packCodeB)
             else:
-              packPre[packStoreIdx*self.states.numIterPerCoalescedReadB].add(packCodeB)
+              packPre[self._packStoreIdx(kernel, packStoreIdx, "B")].add(packCodeB)
           else:
-            pack[packStoreIdx*self.states.numIterPerCoalescedReadB].add(packCodeB)
+            pack[self._packStoreIdx(kernel, packStoreIdx, "B")].add(packCodeB)
           if kernel["UseCustomMainLoopSchedule"]:
             LRCodeBAllIters[uIdx].add(localReadCodeB)
             PackCodeBAllIters[uIdx].add(packPreB)

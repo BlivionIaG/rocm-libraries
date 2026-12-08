@@ -1200,9 +1200,17 @@ namespace rocisa
                 }
                 else
                 {
+                    // A named range whose base already carries an offset renders
+                    // the high register as one offset expression ("gpr+16+3" is
+                    // not an absolute expression the assembler accepts).
+                    RegName hiName = *regName;
+                    if(!hiName.offsets.empty())
+                        hiName.offsets.back() += regNum - 1;
+                    else
+                        hiName.offsets.push_back(regNum - 1);
                     return minusStr + regType + "[" + macroSlash + regType + "gpr"
-                           + regName->toString() + msbStr + ":" + macroSlash + regType + "gpr" + regName->toString() + msbStr + "+"
-                           + std::to_string(regNum - 1) + "]" + absStr;
+                           + regName->toString() + msbStr + ":" + macroSlash + regType + "gpr"
+                           + hiName.toString() + msbStr + "]" + absStr;
                 }
             }
             else
