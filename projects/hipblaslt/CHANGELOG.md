@@ -60,6 +60,7 @@ Full documentation for hipBLASLt is available at [rocm.docs.amd.com/projects/hip
 * Fixed out-of-bounds tensor loads in the single-wave TDM kernel for edge (non-tile-aligned) `M`/`N` sizes on gfx1250, which could produce incorrect results.
 * Fixed a Stream-K flag-region overrun on dynamic-queue paths (`StreamK=4` and the SK4 sub-path of `StreamK=5`) where a grid scaled via `TENSILE_STREAMK_GRID_MULTIPLIER` could write past its own region.
 * Fixed a deadlock in the Stream-K remainder path when concurrent GEMMs ran on multiple streams sharing one handle, where the process hung with the GPU at 100% and no HIP error reported.
+* Fixed synchronization races in the softmax extension operation.
 * Fixed a race condition in StreamK (SK4/SK5) kernels where untokened mailbox `ds_store`/`ds_load` operations could overlap with LDS0 traffic, and incorrect results in SK5 hybrid StreamK caused by AND-masking the live `MagicShiftItersPerTile` register that corrupted the aliased `SKTiles` overlay.
 * Fixed intermittent nonfinite (`NaN`/`Inf`) values in `hipblasLtMatmul` output on gfx950 caused by the first MFMA instruction executing before pre-loop local-data-share reads completed, affecting kernels using custom main-loop scheduling with forced unroll subiterations.
 * Fixed a missing wait for VALU-to-global-atomic/store read-after-write dependencies under expert scheduling mode 2 on gfx1250, which could leave the StreamK dynamic work-queue counter dirty and produce nondeterministic incorrect results.
